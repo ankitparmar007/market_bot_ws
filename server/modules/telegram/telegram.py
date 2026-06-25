@@ -2,7 +2,7 @@ from telethon import TelegramClient
 from telethon import events
 from config import Config
 from server.utils.logger import log
-from server.api import api_client
+# from server.api import api_client
 
 
 class Telegram:
@@ -14,38 +14,38 @@ class Telegram:
         if cls._client:
             return  # already started
         
-        response = await api_client.get_json("https://proxy.webshare.io/api/v2/proxy/list/?mode=direct", headers={"Authorization": "Token n6sse0iy4z2rdch9t3heyi8sgd1aucxg8ylpssc2"})
-        proxies = response.get("results", [])
+        # response = await api_client.get_json("https://proxy.webshare.io/api/v2/proxy/list/?mode=direct", headers={"Authorization": "Token n6sse0iy4z2rdch9t3heyi8sgd1aucxg8ylpssc2"})
+        # proxies = response.get("results", [])
 
-        _proxy = (
-                'HTTP',
-                '209.127.138.10',
-                5784,
-                True,
-                "lmkmstok",
-                "18jn75w08b1h",
-        )
+        # _proxy = (
+        #         'HTTP',
+        #         '209.127.138.10',
+        #         5784,
+        #         True,
+        #         "lmkmstok",
+        #         "18jn75w08b1h",
+        # )
 
-        for p in proxies:
-            if p.get("country_code") == "US" and p.get("valid") == True:
-                _proxy = (
-                    'HTTP',
-                    p.get("proxy_address"),
-                    p.get("port"),
-                    True,
-                    p.get("username"),
-                    p.get("password"),
-                )
-                break
+        # for p in proxies:
+        #     if p.get("country_code") == "US" and p.get("valid") == True:
+        #         _proxy = (
+        #             'HTTP',
+        #             p.get("proxy_address"),
+        #             p.get("port"),
+        #             True,
+        #             p.get("username"),
+        #             p.get("password"),
+        #         )
+        #         break
 
 
-        print(f"[Telegram] proxy {_proxy}")
+        # print(f"[Telegram] proxy {_proxy}")
 
         cls._client = TelegramClient(
             "bot",
             api_id=Config.API_ID,
             api_hash=Config.API_HASH,
-            proxy=_proxy,
+            # proxy=_proxy,
         )
 
         await cls._client.start(bot_token=Config.BOT_TOKEN)  # type: ignore

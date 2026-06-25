@@ -1,4 +1,5 @@
 import asyncio
+from config import Config
 from server.modules.options.update_option_chain import OptionServices
 from server.modules.telegram.commands import TGCommands
 
@@ -87,7 +88,7 @@ async def telegram_message_task_func(text: str):
 
 
     elif text.lower() == TGCommands.START.value:
-        lines = ["📌 *Available Commands:*"]
+        lines = [f"📌 *Available Commands: {Config.VERSION}*"]
         for cmd in TGCommands:
             lines.append(f"{cmd.value}  —  {cmd.name.replace('_', ' ').title()}")
         message = "\n\n".join(lines)
