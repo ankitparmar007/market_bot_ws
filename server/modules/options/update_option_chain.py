@@ -37,6 +37,7 @@ class OptionServices:
         developer: Developer,
         open_price: float,
         percentage_change: float,
+        lot_size: int,
     ) -> tuple[UpdateOne, UpdateOne]:
 
         strikes = await UpstoxServices.option_chain(
@@ -63,10 +64,11 @@ class OptionServices:
         put_oi = sum(OptionServices.p_now(s) for s in filtered_list)
         # net_oi = put_oi - call_oi
 
-        call_pct = (
-            ((call_oi - prev_call_oi) / prev_call_oi * 100) if prev_call_oi else 0
-        )
-        put_pct = ((put_oi - prev_put_oi) / prev_put_oi * 100) if prev_put_oi else 0
+        call_oi_change = call_oi - prev_call_oi
+        put_oi_change = put_oi - prev_put_oi
+
+        call_pct = (call_oi_change / prev_call_oi * 100) if prev_call_oi else 0
+        put_pct = (put_oi_change / prev_put_oi * 100) if prev_put_oi else 0
 
         # net_pct = ((net_oi - prev_net_oi) / prev_net_oi * 100) if prev_net_oi else 0
         net_pct = put_pct - call_pct
@@ -74,16 +76,16 @@ class OptionServices:
         # pcr = put_oi / call_oi if call_oi else 0
 
         # all stricks pcr
-        all_prev_call_oi = sum(OptionServices.c_prev(s) for s in strikes)
-        all_prev_put_oi = sum(OptionServices.p_prev(s) for s in strikes)
+        # all_prev_call_oi = sum(OptionServices.c_prev(s) for s in strikes)
+        # all_prev_put_oi = sum(OptionServices.p_prev(s) for s in strikes)
         # prev_net_oi = prev_put_oi - prev_call_oi
-        all_call_oi = sum(OptionServices.c_now(s) for s in strikes)
-        all_put_oi = sum(OptionServices.p_now(s) for s in strikes)
+        # all_call_oi = sum(OptionServices.c_now(s) for s in strikes)
+        # all_put_oi = sum(OptionServices.p_now(s) for s in strikes)
 
-        all_strikes_prev_pcr = (
-            all_prev_put_oi / all_prev_call_oi if all_prev_call_oi else 0
-        )
-        all_strikes_pcr = all_put_oi / all_call_oi if all_call_oi else 0
+        # all_strikes_prev_pcr = (
+        #     all_prev_put_oi / all_prev_call_oi if all_prev_call_oi else 0
+        # )
+        # all_strikes_pcr = all_put_oi / all_call_oi if all_call_oi else 0
 
         return (
             UpdateOne(
@@ -104,12 +106,14 @@ class OptionServices:
                 filter={"symbol": symbol},
                 update={
                     "$set": {
-                        "total_call_oi_change_percent": round(call_pct, 2),
-                        "total_put_oi_change_percent": round(put_pct, 2),
+                        "oi_changes":{
+                        "call_oi_change": call_oi_change / lot_size,
+                        "put_oi_change": put_oi_change / lot_size,
+                        "call_oi_change_percent": round(call_pct, 2),
+                        "put_oi_change_percent": round(put_pct, 2),
                         "net_oi_change_percent": round(net_pct, 2),
-                        "all_strikes_prev_pcr": round(all_strikes_prev_pcr, 2),
-                        "all_strikes_pcr": round(all_strikes_pcr, 2),
                         "updated_at": ISDateTime.now_isoformat(),
+                    }   
                     }
                 },
             ),
@@ -127,6 +131,7 @@ class OptionServices:
             await asyncio.sleep(0.1)
             contract = await OptionServices.get_contracts(stock.instrument_key)
             expiry_date = contract[0].expiry
+            lot_size = contract[0].lot_size
 
             try:
                 option_chain_update, oi_update = (
@@ -137,6 +142,7 @@ class OptionServices:
                         developer=developer,
                         open_price=stock.ohlc.open,
                         percentage_change=5,
+                        lot_size=lot_size,
                     )
                 )
                 option_chain_updates.append(option_chain_update)
@@ -151,7 +157,7 @@ class OptionServices:
             await asyncio.sleep(0.1)
             contract = await OptionServices.get_contracts(index.instrument_key)
             expiry_date = contract[0].expiry
-
+            lot_size = contract[0].lot_size
             try:
                 option_chain_update, oi_update = (
                     await OptionServices.calculate_oi_change(
@@ -161,6 +167,7 @@ class OptionServices:
                         developer=developer,
                         open_price=index.ohlc.open,
                         percentage_change=1,
+                        lot_size=lot_size,
                     )
                 )
                 option_chain_updates.append(option_chain_update)
