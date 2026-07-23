@@ -1,13 +1,13 @@
 from pydantic import BaseModel
-
+from datetime import datetime
 from server.modules.stocks.models import TOHLCVOIModel
 
 
 class IndicesModel(BaseModel):
     symbol: str
     instrument_key: str
-    breakout_1d_high: str | None
-    breakout_1d_low: str | None
+    breakout_1d_high: datetime | None
+    breakout_1d_low: datetime | None
     breakout_high_change: float | None
     breakout_low_change: float | None
     cmp: float | None

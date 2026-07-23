@@ -1,8 +1,8 @@
 from pydantic import BaseModel
-
+from datetime import datetime
 
 class TOHLCVOIModel(BaseModel):
-    timestamp: str
+    timestamp: datetime
     open: float | float = 0.0
     high: float | float = 0.0
     low: float | float = 0.0
