@@ -1,9 +1,13 @@
 import asyncio
+from datetime import date
+
 from pymongo import UpdateOne
+
+from server.api.exceptions import AppException
 from server.api.models import ErrorResponse, SuccessResponse
 from server.db.collections import Collections
 from server.modules.indices.repository import IndicesRepository
-from server.modules.options.models import ContractModel, OptionChain
+from server.modules.options.models import ContractModel, OIChangesModel, OptionChain
 from server.modules.stocks.repository import StockRepository
 from server.modules.token.enums import Developer
 from server.modules.upstox.services import UpstoxServices
@@ -11,7 +15,6 @@ from server.utils.is_dt import IndianDateTime
 
 
 class OptionServices:
-
     # Use local lambdas to avoid repeated deep attribute lookups inside sum
     @staticmethod
     def c_prev(s: OptionChain):
@@ -29,22 +32,17 @@ class OptionServices:
     def p_now(s: OptionChain):
         return s.put_options.market_data.oi
 
-    @staticmethod
+    @classmethod
     async def calculate_oi_change(
+        cls,
         symbol: str,
         instrument_key: str,
-        expiry_date: str,
-        developer: Developer,
+        expiry_date: date,
         open_price: float,
         percentage_change: float,
         lot_size: int,
-    ) -> tuple[UpdateOne, UpdateOne]:
-
-        strikes = await UpstoxServices.option_chain(
-            instrument_key=instrument_key,
-            expiry_date=expiry_date,
-            developer=developer,
-        )
+        strikes: list[OptionChain],
+    ) -> tuple[dict, OIChangesModel]:
 
         percentage_change = percentage_change / 100
         upper_limit = open_price + (open_price * percentage_change)
@@ -80,99 +78,148 @@ class OptionServices:
         )
         all_strikes_current_pcr = all_put_oi / all_call_oi if all_call_oi else 0
 
+        all_strikes_pcr_percentage_change = (
+            all_strikes_current_pcr - all_strikes_prev_pcr
+        ) / all_strikes_prev_pcr
+
         return (
-            UpdateOne(
-                upsert=True,
-                filter={"symbol": symbol},
-                update={
-                    "$set": {
-                        "symbol": symbol,
-                        "instrument_key": instrument_key,
-                        "expiry_date": expiry_date,
-                        "strikes": [s.model_dump() for s in strikes],
-                        "updated_at": IndianDateTime.now_isoformat(),
-                    }
-                },
-            ),
-            UpdateOne(
-                upsert=True,
-                filter={"symbol": symbol},
-                update={
-                    "$set": {
-                        "oi_changes":{
-                        "call_oi_change": call_oi_change / lot_size,
-                        "put_oi_change": put_oi_change / lot_size,
-                        "call_oi_change_percent": round(call_pct, 2),
-                        "put_oi_change_percent": round(put_pct, 2),
-                        "net_oi_change_percent": round(net_pct, 2),
-                        "all_strikes_prev_pcr": round(all_strikes_prev_pcr, 2),
-                        "all_strikes_current_pcr": round(all_strikes_current_pcr, 2),
-                        "updated_at": IndianDateTime.now_isoformat(),
-                    }   
-                    }
-                },
+            {
+                "symbol": symbol,
+                "instrument_key": instrument_key,
+                "expiry_date": expiry_date.isoformat(),
+                "lot_size": lot_size,
+                "strikes": [s.model_dump() for s in strikes],
+                "updated_at": IndianDateTime.now_isoformat(),
+            },
+            OIChangesModel(
+                call_oi_change=call_oi_change / lot_size,
+                put_oi_change=put_oi_change / lot_size,
+                call_oi_change_percent=round(call_pct, 2),
+                put_oi_change_percent=round(put_pct, 2),
+                net_oi_change_percent=round(net_pct, 2),
+                all_strikes_prev_pcr=round(all_strikes_prev_pcr, 2),
+                all_strikes_current_pcr=round(all_strikes_current_pcr, 2),
+                all_strikes_pcr_percentage_change=round(
+                    all_strikes_pcr_percentage_change, 2
+                ),
             ),
         )
 
     @staticmethod
-    async def update_option_chain_and_oi():
+    async def update_option_chain_and_oi(developer: Developer = Developer.RACHIT):
         stocks = await StockRepository.all_stocks()
         stock_oi_updates: list[UpdateOne] = []
         indices_oi_updates: list[UpdateOne] = []
         option_chain_updates: list[UpdateOne] = []
-        developer = Developer.RACHIT
-
+        print("Updating option chain and OI for stocks...")
         for stock in stocks:
             await asyncio.sleep(0.1)
-            contract = await OptionServices.get_contracts(stock.instrument_key)
-            expiry_date = contract[0].expiry
-            lot_size = contract[0].lot_size
+
+            contracts = await OptionServices.get_contracts(stock.instrument_key)
+
+            contract = None
 
             try:
-                option_chain_update, oi_update = (
-                    await OptionServices.calculate_oi_change(
-                        symbol=stock.symbol,
-                        instrument_key=stock.instrument_key,
-                        expiry_date=expiry_date,
-                        developer=developer,
-                        open_price=stock.ohlc.open,
-                        percentage_change=5,
-                        lot_size=lot_size,
-                    )
+                contract = contracts[0]
+            except IndexError:
+                print(f"No contract found for {stock.symbol}, skipping...")
+                continue
+
+            expiry_date = contract.expiry
+            lot_size = contract.lot_size
+            strikes = await UpstoxServices.option_chain(
+                instrument_key=stock.instrument_key,
+                expiry_date=expiry_date,
+                developer=developer,
+            )
+            # print(f"Updating option chain for {stock.symbol}")
+            try:
+                option_chain, oi_update = await OptionServices.calculate_oi_change(
+                    symbol=stock.symbol,
+                    instrument_key=stock.instrument_key,
+                    expiry_date=expiry_date,
+                    open_price=stock.ohlc.open,
+                    percentage_change=5,
+                    lot_size=lot_size,
+                    strikes=strikes,
                 )
-                option_chain_updates.append(option_chain_update)
-                stock_oi_updates.append(oi_update)
-            except Exception as e:
-                print(f"update_option_chain_and_oi Error updating {stock.symbol}: {e}")
+                option_chain_updates.append(
+                    UpdateOne(
+                        upsert=True,
+                        filter={"symbol": stock.symbol},
+                        update={"$set": option_chain},
+                    ),
+                )
+                stock_oi_updates.append(
+                    UpdateOne(
+                        upsert=True,
+                        filter={"symbol": stock.symbol},
+                        update={"$set": {"oi_changes": oi_update.model_dump()}},
+                    ),
+                )
+            except AppException as e:
+                print(f"Error updating {stock.symbol}: {e}")
                 continue
 
         indices = await IndicesRepository.all_indices(only_option=True)
-
+        print(
+            f"Updating option chain and OI for indices... {len(indices)} indices found"
+        )
         for index in indices:
             await asyncio.sleep(0.1)
-            contract = await OptionServices.get_contracts(index.instrument_key)
-            expiry_date = contract[0].expiry
-            lot_size = contract[0].lot_size
+            # print(f"Updating option chain for {index.symbol}")
+
+            contracts = await OptionServices.get_contracts(index.instrument_key)
+            contract = None
+
             try:
-                option_chain_update, oi_update = (
-                    await OptionServices.calculate_oi_change(
-                        symbol=index.symbol,
-                        instrument_key=index.instrument_key,
-                        expiry_date=expiry_date,
-                        developer=developer,
-                        open_price=index.ohlc.open,
-                        percentage_change=1,
-                        lot_size=lot_size,
-                    )
-                )
-                option_chain_updates.append(option_chain_update)
-                indices_oi_updates.append(oi_update)
-            except Exception as e:
-                print(f"update_option_chain_and_oi Error updating {index.symbol}: {e}")
+                contract = contracts[0]
+            except IndexError:
+                print(f"No contract found for {index.symbol}, skipping...")
                 continue
 
-        if option_chain_updates:
+            expiry_date = contract.expiry
+            lot_size = contract.lot_size
 
+            strikes = await UpstoxServices.option_chain(
+                instrument_key=index.instrument_key,
+                expiry_date=expiry_date,
+                developer=developer,
+            )
+
+            try:
+                option_chain, oi_update = await OptionServices.calculate_oi_change(
+                    symbol=index.symbol,
+                    instrument_key=index.instrument_key,
+                    expiry_date=expiry_date,
+                    open_price=index.ohlc.open,
+                    percentage_change=1,
+                    lot_size=lot_size,
+                    strikes=strikes,
+                )
+                option_chain_updates.append(
+                    UpdateOne(
+                        upsert=True,
+                        filter={"symbol": index.symbol},
+                        update={"$set": option_chain},
+                    ),
+                )
+                indices_oi_updates.append(
+                    UpdateOne(
+                        upsert=True,
+                        filter={"symbol": index.symbol},
+                        update={"$set": {"oi_changes": oi_update.model_dump()}},
+                    ),
+                )
+
+            except AppException as e:
+                print(f"Error updating {index.symbol}: {e}")
+                continue
+
+        print(
+            f"Option chain updates prepared: {len(option_chain_updates)},  Indices OI updates prepared: {len(indices_oi_updates)}"
+        )
+        if option_chain_updates:
             res1 = await Collections.stocks.bulk_update(stock_oi_updates)
             res2 = await Collections.indices.bulk_update(indices_oi_updates)
             res3 = await Collections.option_chain.bulk_update(option_chain_updates)

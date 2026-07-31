@@ -1,5 +1,7 @@
-from pydantic import BaseModel
 from datetime import datetime
+
+from pydantic import BaseModel
+
 from server.modules.stocks.models import TOHLCVOIModel
 
 

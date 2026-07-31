@@ -1,7 +1,8 @@
-from telethon import TelegramClient
-from telethon import events
+from telethon import TelegramClient, events
+
 from config import Config
 from server.utils.logger import log
+
 # from server.api import api_client
 
 

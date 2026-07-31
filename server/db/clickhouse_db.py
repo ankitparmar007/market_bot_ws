@@ -1,5 +1,4 @@
 import asyncio
-from typing import Optional
 
 import clickhouse_connect
 from clickhouse_connect.driver import AsyncClient
@@ -32,7 +31,7 @@ class ClickHouseDB:
         self._retries = retries
         self._backoff = backoff
 
-        self._client: Optional[AsyncClient] = None
+        self._client: AsyncClient | None = None
 
     # ---------------------------------------------------------
     # CLIENT PROPERTY
@@ -74,7 +73,7 @@ class ClickHouseDB:
                     log.info(f"✅ ClickHouse connected → `{self._database}`")
                     return
                 else:
-                    raise Exception("Ping failed in ClickHouse")
+                    raise DatabaseException("Ping failed in ClickHouse")
             except Exception as e:
 
                 attempt += 1

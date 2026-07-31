@@ -1,7 +1,9 @@
-import time
 import inspect
+import time
 from functools import wraps
+
 from server.utils.logger import log
+
 
 def timing_decorator(func):
     if inspect.iscoroutinefunction(func):

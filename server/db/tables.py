@@ -1,7 +1,9 @@
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
+
 from server.api.exceptions import DatabaseException
-from server.utils.logger import log
 from server.db import clickhouse_client
+from server.utils.logger import log
 
 
 class _Tables:

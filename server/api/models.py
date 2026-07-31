@@ -1,11 +1,13 @@
-from typing import Any, Mapping, Optional
+from collections.abc import Mapping
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
 class ResponseModel(BaseModel):
     status: bool
     message: str
-    data: Optional[Mapping[str, Any]] = None
+    data: Mapping[str, Any] | None = None
 
 
 class SuccessResponse(ResponseModel):

@@ -1,13 +1,13 @@
 import asyncio
-from typing import Optional
 
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
-from pymongo.errors import ServerSelectionTimeoutError, PyMongoError, AutoReconnect
-from server.modules.telegram.telegram import Telegram
-from server.utils.logger import log
+from pymongo.errors import AutoReconnect, PyMongoError, ServerSelectionTimeoutError
+
 from server.api.exceptions import DatabaseException
 from server.api.models import SuccessResponse
+from server.modules.telegram.telegram import Telegram
+from server.utils.logger import log
 
 
 class MongoDB:
@@ -25,8 +25,8 @@ class MongoDB:
         self._backoff = backoff
         self._tlsCAFile = tlsCAFile
 
-        self._client: Optional[AsyncMongoClient] = None
-        self._db: Optional[AsyncDatabase] = None
+        self._client: AsyncMongoClient | None = None
+        self._db: AsyncDatabase | None = None
 
     @property
     def db(self) -> AsyncDatabase:

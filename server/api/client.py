@@ -1,8 +1,10 @@
-import aiohttp
 import asyncio
-from typing import Any, Optional, Dict
-from server.utils.logger import log
+from typing import Any, Self
+
+import aiohttp
+
 from server.api.exceptions import BadRequestException
+from server.utils.logger import log
 
 
 class APIClient:
@@ -24,7 +26,7 @@ class APIClient:
                 log.info("❌ APIClient closed")
             self._session = None
 
-    async def __aenter__(self) -> "APIClient":
+    async def __aenter__(self) -> Self:
         await self.start()
         return self
 
@@ -40,9 +42,9 @@ class APIClient:
     async def get_json(
         self,
         url: str,
-        headers: Optional[Dict[str, str]] = None,
-        params: Optional[Dict[str, Any]] = None,
-    ) -> Dict[str, Any]:
+        headers: dict[str, str] | None = None,
+        params: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         try:
             async with self.session.get(
                 url,
@@ -59,8 +61,8 @@ class APIClient:
     async def get_bytes(
         self,
         url: str,
-        headers: Optional[Dict[str, str]] = None,
-        params: Optional[Dict[str, Any]] = None,
+        headers: dict[str, str] | None = None,
+        params: dict[str, Any] | None = None,
     ) -> bytes:
         try:
             async with self.session.get(
@@ -78,9 +80,9 @@ class APIClient:
     async def post_json(
         self,
         url: str,
-        headers: Optional[Dict[str, str]] = None,
-        json: Optional[Dict[str, Any]] = None,
-    ) -> Dict[str, Any]:
+        headers: dict[str, str] | None = None,
+        json: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         try:
             async with self.session.post(
                 url,

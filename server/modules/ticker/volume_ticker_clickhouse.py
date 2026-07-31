@@ -1,23 +1,22 @@
-from server.modules.telegram.telegram import Telegram
-from server.utils.logger import log
-from typing import Dict, List
 import asyncio
-from datetime import datetime
 from asyncio import Queue
+from datetime import datetime
 
-from server.modules.ticker.models import Direction, VolumeDeltaModel, VolumeDetailModel
 from server.db.tables import Tables
+from server.modules.telegram.telegram import Telegram
+from server.modules.ticker.models import Direction, VolumeDeltaModel, VolumeDetailModel
+from server.utils.logger import log
 
 
 class VolumeTicker:
 
     def __init__(self):
 
-        self.symbols_state: Dict[str, VolumeDetailModel] = {}
+        self.symbols_state: dict[str, VolumeDetailModel] = {}
 
         self.write_queue: Queue[VolumeDeltaModel] = Queue(maxsize=100000)
 
-        self.rows: List[VolumeDeltaModel] = []
+        self.rows: list[VolumeDeltaModel] = []
 
         self.BATCH_SIZE = 100
 
@@ -87,7 +86,7 @@ class VolumeTicker:
                     if len(self.rows) >= self.BATCH_SIZE:
                         await self.flush_batch()
 
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     # timeout → flush partial batch
                     await self.flush_batch()
 
@@ -135,8 +134,7 @@ class VolumeTicker:
         vol_delta = 0
 
         vol_delta = vtt - state.vtt
-        if vol_delta < 0:
-            vol_delta = 0
+        vol_delta = max(vol_delta, 0)
 
         if ltt.minute != state.ltt.minute:
 

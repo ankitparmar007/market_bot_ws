@@ -1,19 +1,17 @@
 import asyncio
-from config import Config
-from server.modules.options.update_option_chain import OptionServices
-from server.modules.telegram.commands import TGCommands
-
-from server.utils.logger import log
-from server.api import api_client
-from server.db import mongodb_client, clickhouse_client
 from asyncio import Task
 
+from config import Config
+from server.api import api_client
+from server.db import clickhouse_client, mongodb_client
+from server.modules.options.update_option_chain import OptionServices
 from server.modules.r_factor.r_factor_updater import RFactor
+from server.modules.telegram.commands import TGCommands
 from server.modules.telegram.telegram import Telegram
 from server.modules.ticker.ticker import Ticker
-from server.utils.scheduler import Scheduler
 from server.modules.token.repository import TokenRepository
-
+from server.utils.logger import log
+from server.utils.scheduler import Scheduler
 
 # ==========================================================
 # MAIN

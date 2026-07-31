@@ -1,7 +1,5 @@
 from server.api.exceptions import NotFoundException
 from server.db.collections import Collections
-
-
 from server.modules.indices.models import IndicesModel
 from server.utils.time_tracker import timing_decorator
 

@@ -1,15 +1,15 @@
 import asyncio
-from asyncio import Task
-from datetime import time
 import json
 import uuid
-from typing import Dict
+from asyncio import Task
+from datetime import time
 
 import websockets
 
-from server.db.collections import Collections
 import server.modules.ticker.marketfeed_pb2 as pb
+from server.db.collections import Collections
 from server.modules.telegram.telegram import Telegram
+
 # from server.modules.ticker.ohlc_ticker import OhlcModel, OhlcTicker
 from server.modules.ticker.volume_ticker_clickhouse import VolumeTicker
 from server.modules.token.enums import Developer
@@ -86,7 +86,7 @@ class Ticker:
         #     {}, {"_id": 0, "instrument_key": 1, "symbol": 1}
         # )
 
-        instrument_to_symbol: Dict[str, str] = {
+        instrument_to_symbol: dict[str, str] = {
             doc["instrument_key"]: doc["symbol"] for doc in stocks
         }
 

@@ -1,19 +1,21 @@
-from typing import Any, List, Mapping
+from collections.abc import Mapping
+from typing import Any
+
 from pymongo import InsertOne, UpdateOne
-from pymongo.errors import ServerSelectionTimeoutError, PyMongoError
+from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.errors import PyMongoError, ServerSelectionTimeoutError
 from pymongo.results import (
     BulkWriteResult,
-    UpdateResult,
     DeleteResult,
     InsertManyResult,
     InsertOneResult,
+    UpdateResult,
 )
-from server.utils.logger import log
+
 from server.api.exceptions import DatabaseException
 from server.db import mongodb_client
-from pymongo.asynchronous.collection import AsyncCollection
-
 from server.db.mongo_db import MongoDB
+from server.utils.logger import log
 
 
 class _Collections:
@@ -33,7 +35,7 @@ class _Collections:
         skip: int | None = None,
         limit: int | None = None,
         **kwargs: Any,
-    ) -> List[Mapping[str, Any]]:
+    ) -> list[Mapping[str, Any]]:
         try:
             cursor = self.collection.find(*args, **kwargs)
             if sort:
@@ -122,7 +124,7 @@ class _Collections:
         self,
         pipeline: list[dict],
         **kwargs: Any,
-    ) -> List[Mapping[str, Any]]:
+    ) -> list[Mapping[str, Any]]:
         try:
             cursor = self.collection.aggregate(pipeline, **kwargs)
             return [doc async for doc in await cursor]
