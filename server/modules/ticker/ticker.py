@@ -14,7 +14,7 @@ from server.modules.telegram.telegram import Telegram
 from server.modules.ticker.volume_ticker_clickhouse import VolumeTicker
 from server.modules.token.enums import Developer
 from server.modules.token.repository import TokenRepository
-from server.utils.is_dt import ISDateTime
+from server.utils.is_dt import IndianDateTime
 from server.utils.logger import log
 
 
@@ -107,7 +107,7 @@ class Ticker:
         MARKET_START = time(9, 15)
         MARKET_END = time(16, 00)
 
-        today = ISDateTime.now().date()
+        today = IndianDateTime.now().date()
 
         async with websockets.connect(
             cls.URL,
@@ -128,7 +128,7 @@ class Ticker:
             await ws.send(json.dumps(payload).encode())
 
             await Telegram.send_message(
-                f"Upstox WS connected. {len(instrumentKeys)} instruments subscribed. date: {today}, time: {ISDateTime.now().time()}"
+                f"Upstox WS connected. {len(instrumentKeys)} instruments subscribed. date: {today}, time: {IndianDateTime.now().time()}"
             )
 
             obj = pb.FeedResponse()
@@ -176,7 +176,7 @@ class Ticker:
                         if ltt == 0:
                             continue
 
-                        timestamp = ISDateTime.from_timestamp(ltt)
+                        timestamp = IndianDateTime.from_timestamp(ltt)
 
                         if timestamp.date() != today or not (
                             MARKET_START <= timestamp.time() <= MARKET_END

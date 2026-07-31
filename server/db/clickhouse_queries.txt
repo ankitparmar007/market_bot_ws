@@ -93,12 +93,19 @@ GROUP BY symbol;
 
 ##############################################################
 
-delete in background
+delete everything in background
 
 by symbol 
 
 ALTER TABLE volume_history
 DELETE WHERE symbol = 'GOLD FUT 02 APR 26';
+
+
+ALTER TABLE volume_history
+DELETE WHERE symbol = 'NUVAMA';
+
+ALTER TABLE stocks_history
+DELETE WHERE symbol = 'NUVAMA';
 
 
 by date range

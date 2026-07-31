@@ -4,7 +4,7 @@ import datetime
 from time import time
 from server.api.exceptions import AppException
 from server.modules.telegram.telegram import Telegram
-from server.utils.is_dt import ISDateTime
+from server.utils.is_dt import IndianDateTime
 from server.utils.logger import log
 
 
@@ -19,7 +19,7 @@ class Scheduler:
         assert 0 <= target_second < 60
 
         while True:
-            now = ISDateTime.now()
+            now = IndianDateTime.now()
 
             # stop if market is closed
             if now.time() >= datetime.time(15, 31):

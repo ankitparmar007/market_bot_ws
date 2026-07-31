@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 from datetime import datetime
 
-from server.utils.is_dt import ISDateTime
+from server.utils.is_dt import IndianDateTime
 
 
 class MarketData(BaseModel):
@@ -17,7 +17,7 @@ class MarketData(BaseModel):
 
 
 class OptionOiSignal(BaseModel):
-    timestamp: str = Field(default_factory=ISDateTime.now_preety_isoformat)
+    timestamp: str = Field(default_factory=IndianDateTime.now_preety_isoformat)
     call_pct: float | float = 0.0
     put_pct: float | float = 0.0
     symbol: str
@@ -51,3 +51,15 @@ class ContractModel(BaseModel):
     instrument_type: str
     lot_size: int
     tick_size: int
+
+
+class OIChangesModel(BaseModel):
+    call_oi_change: float = 0.0
+    put_oi_change: float = 0.0
+    call_oi_change_percent: float = 0.0
+    put_oi_change_percent: float = 0.0
+    net_oi_change_percent: float = 0.0
+    all_strikes_prev_pcr: float = 0.0
+    all_strikes_current_pcr: float = 0.0
+    all_strikes_pcr_percentage_change: float = 0.0
+    updated_at: str = Field(default_factory=IndianDateTime.now_isoformat)

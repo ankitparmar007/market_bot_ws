@@ -7,7 +7,7 @@ from server.modules.options.models import ContractModel, OptionChain
 from server.modules.stocks.repository import StockRepository
 from server.modules.token.enums import Developer
 from server.modules.upstox.services import UpstoxServices
-from server.utils.is_dt import ISDateTime
+from server.utils.is_dt import IndianDateTime
 
 
 class OptionServices:
@@ -46,23 +46,20 @@ class OptionServices:
             developer=developer,
         )
 
-        p_change = percentage_change / 100
-        open = open_price
-        upper = open + (open * p_change)
-        lower = open - (open * p_change)
+        percentage_change = percentage_change / 100
+        upper_limit = open_price + (open_price * percentage_change)
+        lower_limit = open_price - (open_price * percentage_change)
 
         # Generator to avoid creating a list
-        filtered = (s for s in strikes if lower < s.strike_price < upper)
+        filtered = (s for s in strikes if lower_limit < s.strike_price < upper_limit)
 
         # Materialize filtered once so we don't iterate it 4 times
         filtered_list = list(filtered)
 
         prev_call_oi = sum(OptionServices.c_prev(s) for s in filtered_list)
         prev_put_oi = sum(OptionServices.p_prev(s) for s in filtered_list)
-        # prev_net_oi = prev_put_oi - prev_call_oi
         call_oi = sum(OptionServices.c_now(s) for s in filtered_list)
         put_oi = sum(OptionServices.p_now(s) for s in filtered_list)
-        # net_oi = put_oi - call_oi
 
         call_oi_change = call_oi - prev_call_oi
         put_oi_change = put_oi - prev_put_oi
@@ -70,22 +67,18 @@ class OptionServices:
         call_pct = (call_oi_change / prev_call_oi * 100) if prev_call_oi else 0
         put_pct = (put_oi_change / prev_put_oi * 100) if prev_put_oi else 0
 
-        # net_pct = ((net_oi - prev_net_oi) / prev_net_oi * 100) if prev_net_oi else 0
         net_pct = put_pct - call_pct
 
-        # pcr = put_oi / call_oi if call_oi else 0
+        # All Strikes PCR
+        all_prev_call_oi = sum(OptionServices.c_prev(s) for s in strikes)
+        all_prev_put_oi = sum(OptionServices.p_prev(s) for s in strikes)
+        all_call_oi = sum(OptionServices.c_now(s) for s in strikes)
+        all_put_oi = sum(OptionServices.p_now(s) for s in strikes)
 
-        # all stricks pcr
-        # all_prev_call_oi = sum(OptionServices.c_prev(s) for s in strikes)
-        # all_prev_put_oi = sum(OptionServices.p_prev(s) for s in strikes)
-        # prev_net_oi = prev_put_oi - prev_call_oi
-        # all_call_oi = sum(OptionServices.c_now(s) for s in strikes)
-        # all_put_oi = sum(OptionServices.p_now(s) for s in strikes)
-
-        # all_strikes_prev_pcr = (
-        #     all_prev_put_oi / all_prev_call_oi if all_prev_call_oi else 0
-        # )
-        # all_strikes_pcr = all_put_oi / all_call_oi if all_call_oi else 0
+        all_strikes_prev_pcr = (
+            all_prev_put_oi / all_prev_call_oi if all_prev_call_oi else 0
+        )
+        all_strikes_current_pcr = all_put_oi / all_call_oi if all_call_oi else 0
 
         return (
             UpdateOne(
@@ -97,7 +90,7 @@ class OptionServices:
                         "instrument_key": instrument_key,
                         "expiry_date": expiry_date,
                         "strikes": [s.model_dump() for s in strikes],
-                        "updated_at": ISDateTime.now_isoformat(),
+                        "updated_at": IndianDateTime.now_isoformat(),
                     }
                 },
             ),
@@ -112,7 +105,9 @@ class OptionServices:
                         "call_oi_change_percent": round(call_pct, 2),
                         "put_oi_change_percent": round(put_pct, 2),
                         "net_oi_change_percent": round(net_pct, 2),
-                        "updated_at": ISDateTime.now_isoformat(),
+                        "all_strikes_prev_pcr": round(all_strikes_prev_pcr, 2),
+                        "all_strikes_current_pcr": round(all_strikes_current_pcr, 2),
+                        "updated_at": IndianDateTime.now_isoformat(),
                     }   
                     }
                 },
@@ -208,7 +203,7 @@ class OptionServices:
                     "$set": {
                         "contracts": [item.model_dump() for item in contracts],
                         "instrument_key": instrument_key,
-                        "timestamp": ISDateTime.now_isoformat(),
+                        "timestamp": IndianDateTime.now_isoformat(),
                     }
                 },
                 upsert=True,
