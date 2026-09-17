@@ -12,7 +12,7 @@ from server.modules.stocks.repository import StockRepository
 from server.modules.token.enums import Developer
 from server.modules.upstox.services import UpstoxServices
 from server.utils.is_dt import IndianDateTime
-
+from server.utils.logger import log
 
 class OptionServices:
     # Use local lambdas to avoid repeated deep attribute lookups inside sum
@@ -233,8 +233,8 @@ class OptionServices:
                     message="[update_option_chain_and_oi] No oi were updated."
                 ).model_dump()
 
-    @staticmethod
-    async def get_contracts(instrument_key: str) -> list[ContractModel]:
+    @classmethod
+    async def get_contracts(cls, instrument_key: str) -> list[ContractModel]:
         contracts_doc = await Collections.option_contracts.find_one(
             {"instrument_key": instrument_key}
         )
@@ -244,17 +244,28 @@ class OptionServices:
             contracts = await UpstoxServices.option_contract(
                 instrument_key=instrument_key
             )
+
+            # Keep only one contract per unique expiry
+            unique_contracts_by_expiry: dict[date, ContractModel] = {}
+            for contract in contracts:
+                if contract.expiry not in unique_contracts_by_expiry:
+                    unique_contracts_by_expiry[contract.expiry] = contract
+
+            unique_contracts = list(unique_contracts_by_expiry.values())
+
             res = await Collections.option_contracts.update_one(
                 {"instrument_key": instrument_key},
                 {
                     "$set": {
-                        "contracts": [item.model_dump() for item in contracts],
+                        "contracts": [item.model_dump() for item in unique_contracts],
                         "instrument_key": instrument_key,
-                        "timestamp": IndianDateTime.now_isoformat(),
+                        "timestamp": IndianDateTime.now().isoformat(),
                     }
                 },
                 upsert=True,
             )
             if res.acknowledged:
-                print("Contracts saved successfully. for ", instrument_key)
-            return contracts
+                log.info(
+                    f"[{cls.__name__}.get_contracts] Contracts saved successfully for {instrument_key}"
+                )
+            return unique_contracts
