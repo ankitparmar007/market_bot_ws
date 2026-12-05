@@ -49,7 +49,13 @@ class MongoDB:
                 # async ping
                 await self._db.command("ping")
 
-                log.info(f"✅ MongoDB connected → `{self._db_name}`")
+                # Get MongoDB server version
+                build_info = await self.db.command("buildInfo")
+                version = build_info["version"]
+
+                log.info(
+                    f"✅ MongoDB connected → `{self._db_name}` | Version: {version}"
+                )
                 return
 
             except (ServerSelectionTimeoutError, AutoReconnect, PyMongoError) as e:

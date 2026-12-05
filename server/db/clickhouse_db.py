@@ -10,7 +10,6 @@ from server.utils.logger import log
 
 
 class ClickHouseDB:
-
     def __init__(
         self,
         host: str,
@@ -55,9 +54,7 @@ class ClickHouseDB:
         attempt = 0
 
         while attempt < self._retries:
-
             try:
-
                 self._client = await clickhouse_connect.get_async_client(
                     host=self._host,
                     port=self._port,
@@ -70,12 +67,18 @@ class ClickHouseDB:
                 result = await self._client.ping()
 
                 if result:
-                    log.info(f"✅ ClickHouse connected → `{self._database}`")
+                    version = await self._client.query("SELECT version()")
+
+                    server_version = version.result_rows[0][0]
+
+                    log.info(
+                        f"✅ ClickHouse connected → `{self._database}` "
+                        f"| Version: {server_version}"
+                    )
                     return
                 else:
-                    raise DatabaseException("Ping failed in ClickHouse")
+                    raise DatabaseException("Ping failed")
             except Exception as e:
-
                 attempt += 1
                 wait_time = self._backoff * (2 ** (attempt - 1))
 
@@ -100,7 +103,6 @@ class ClickHouseDB:
     async def ensure_connection(self) -> dict:
 
         if self._client is None:
-
             await self._connect()
 
             return SuccessResponse(message="✅ ClickHouse connected").model_dump()
@@ -114,7 +116,6 @@ class ClickHouseDB:
     async def close(self) -> None:
 
         if self._client:
-
             await self._client.close()
 
             log.info("❌ ClickHouse connection closed")

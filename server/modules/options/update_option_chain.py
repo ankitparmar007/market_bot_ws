@@ -14,6 +14,7 @@ from server.modules.upstox.services import UpstoxServices
 from server.utils.is_dt import IndianDateTime
 from server.utils.logger import log
 
+
 class OptionServices:
     # Use local lambdas to avoid repeated deep attribute lookups inside sum
     @staticmethod

@@ -50,7 +50,7 @@ class Telegram:
         )
 
         await cls._client.start(bot_token=Config.BOT_TOKEN)  # type: ignore
-        log.info(f"✅ Telegram Bot started...{Config.VERSION}")
+        log.info(f"✅ Market Bot started | Version: {Config.VERSION}")
         await cls._client.send_message(Config.USER_ID, f"MarketBot started...{Config.VERSION}")
 
     @classmethod
@@ -58,7 +58,7 @@ class Telegram:
         if cls._client:
             await cls._client.disconnect()  # type: ignore
             cls._client = None
-            log.info("❌ Telegram Bot closed...")
+            log.info("❌ Market Bot closed.")
 
     @classmethod
     async def send_message(cls, message: str):

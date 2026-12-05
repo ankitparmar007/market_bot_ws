@@ -97,14 +97,14 @@ async def main():
     global listen_messages
     try:
         await api_client.start()
+        await mongodb_client.ensure_connection()
+        await clickhouse_client.ensure_connection()
         await Telegram.start()
         Telegram.set_message_callback(telegram_message_task_func)
         listen_messages = asyncio.create_task(
             Telegram.listen_messages(), name="listen_messages"
         )
-        await mongodb_client.ensure_connection()
-        await clickhouse_client.ensure_connection()
-        # await mongodb_ticks_client.ensure_connection()
+  
         await asyncio.Event().wait()
 
     except asyncio.CancelledError:
