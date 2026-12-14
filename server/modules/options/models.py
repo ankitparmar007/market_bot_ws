@@ -52,6 +52,7 @@ class ContractModel(BaseModel):
     instrument_type: str
     lot_size: int
     tick_size: int
+    strike_price: float
 
     @field_serializer("expiry")
     def serialize_expiry(self, expiry: date):
