@@ -80,8 +80,8 @@ class OptionServices:
         all_strikes_current_pcr = all_put_oi / all_call_oi if all_call_oi else 0
 
         all_strikes_pcr_percentage_change = (
-            all_strikes_current_pcr - all_strikes_prev_pcr
-        ) / all_strikes_prev_pcr
+            (all_strikes_current_pcr - all_strikes_prev_pcr) / all_strikes_prev_pcr
+        ) * 100
 
         return (
             {
