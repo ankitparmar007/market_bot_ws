@@ -18,7 +18,6 @@ from server.utils.logger import log
 
 class VolumeDeltaTicker:
     volume_delta_writer: VolumeDeltaWriter
-    # ohlc_ticker: OhlcTicker
     ws_task: Task | None = None
 
     retry_count = 3
@@ -110,8 +109,7 @@ class VolumeDeltaTicker:
 
                     if feed_type == "marketFF":
                         marketFF = full_feed.marketFF
-                        ltpc = marketFF.ltpc
-                        ltt = ltpc.ltt
+                        ltt = marketFF.ltpc.ltt
 
                         if ltt == 0:
                             continue
@@ -123,16 +121,14 @@ class VolumeDeltaTicker:
                         ):
                             continue
 
-                        ltp = ltpc.ltp
-                        vtt = marketFF.vtt
                         # oi = int(marketFF.oi)
 
                         # volume ticker
                         cls.volume_delta_writer.process_tick(
                             symbol=symbol,
-                            ltp=ltp,
+                            ltp=marketFF.ltpc.ltp,
                             ltt=timestamp,
-                            vtt=vtt,
+                            vtt=marketFF.vtt,
                         )
 
                     # elif feed_type == "indexFF":
@@ -164,7 +160,7 @@ class VolumeDeltaTicker:
                 await asyncio.sleep(backoff)
 
         await Telegram.send_message(
-            f"[{__class__.__name__}] Max WS retries reached. Stopping ticker... Please start manually after fixing the issue."
+            f"[{__class__.__name__}] Max WS retries reached. Stopping... Please start manually after fixing the issue."
         )
 
         await cls.stop()
@@ -184,7 +180,7 @@ class VolumeDeltaTicker:
         cls.volume_delta_writer = VolumeDeltaWriter()
         cls.ws_task = asyncio.create_task(cls._run_supervisor())
 
-        msg = __class__.__name__ + " Ticker started"
+        msg = __class__.__name__ + " started"
         await Telegram.send_message(msg)
 
     # -----------------------------------------
@@ -204,10 +200,10 @@ class VolumeDeltaTicker:
                     pass
             await cls.volume_delta_writer.dispose()
             cls.ws_task = None
-            msg = __class__.__name__ + " Ticker stopped cleanly."
+            msg = __class__.__name__ + " stopped cleanly."
             await Telegram.send_message(msg)
         else:
-            msg = __class__.__name__ + " Ticker is already stopped."
+            msg = __class__.__name__ + " is already stopped."
             await Telegram.send_message(msg)
 
     # -----------------------------------------
@@ -216,9 +212,9 @@ class VolumeDeltaTicker:
     @classmethod
     async def status(cls):
         if cls.ws_task and not cls.ws_task.done():
-            msg = __class__.__name__ + " Ticker running."
+            msg = __class__.__name__ + " running."
             await Telegram.send_message(msg)
 
         else:
-            msg = __class__.__name__ + " Ticker not running."
+            msg = __class__.__name__ + " not running."
             await Telegram.send_message(msg)

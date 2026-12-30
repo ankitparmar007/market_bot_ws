@@ -2,6 +2,7 @@ import asyncio
 from asyncio import Queue
 
 from server.db.tables import Tables
+from server.modules.telegram.telegram import Telegram
 from server.modules.ticker.models import OhlcModel
 from server.utils.logger import log
 
@@ -73,8 +74,9 @@ class OhlcWriter:
     # ==========================================================
 
     async def db_writer(self):
-
-        log.info(f"[{self.__class__.__name__}.db_writer] started")
+        msg = f"[{self.__class__.__name__}.db_writer] started"
+        log.info(msg)
+        await Telegram.send_message(msg)
 
         running = True
 
@@ -98,7 +100,9 @@ class OhlcWriter:
 
             await self.flush_batch()
 
-        log.info(f"[{self.__class__.__name__}.db_writer] stopped")
+        msg = f"[{self.__class__.__name__}.db_writer] stopped"
+        log.info(msg)
+        await Telegram.send_message(msg)
 
     # ==========================================================
     # PROCESS OHLC
@@ -132,12 +136,17 @@ class OhlcWriter:
     # ==========================================================
 
     async def dispose(self):
-
-        log.info(f"[{self.__class__.__name__}.dispose] started")
+        msg = f"[{self.__class__.__name__}.dispose] started"
+        log.info(msg)
+        await Telegram.send_message(msg)
 
         # None tells db_writer to flush what is left and exit, so an
         # insert that is already running is never cancelled halfway.
         await self.write_queue.put(None)
         await self.writer_task
 
-        log.info(f"[{self.__class__.__name__}.dispose] stopped")
+        msg = f"[{self.__class__.__name__}.dispose] stopped"
+        log.info(msg)
+        await Telegram.send_message(msg)
+
+    # ==========================================================

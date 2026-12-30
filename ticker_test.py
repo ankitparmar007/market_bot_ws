@@ -8,7 +8,7 @@
 
 # async def main():
 #     await mongodb_client.ensure_connection()
-#     # await api_client.start()
+#     await api_client.start()
 #     # await mongodb_ticks_client.ensure_connection()
 #     await clickhouse_client.ensure_connection()
 
@@ -27,7 +27,7 @@
 #         log.info("Shutting down services...")
 
 #     await mongodb_client.close()
-#     # await api_client.close()
+#     await api_client.close()
 #     await clickhouse_client.close()
 
 #     log.info("Cleanup completed")

@@ -23,7 +23,7 @@ class VolumeDeltaWriter:
 
         self.writer_task = asyncio.create_task(self.db_writer())
 
-        log.info("[VolumeTicker] initialized")
+        log.info(f"[{__class__.__name__}] created")
 
     # ==========================================================
     # FLUSH
@@ -62,14 +62,14 @@ class VolumeDeltaWriter:
             self.rows.clear()
 
         except Exception as e:
-            log.error(f"[VolumeTicker.flush_batch] Batch insert failed: {e}")
+            log.error(f"[{__class__.__name__}.flush_batch] insert failed: {e}")
 
     # ==========================================================
     # DB WRITER
     # ==========================================================
 
     async def db_writer(self):
-        msg = "[VolumeTicker.db_writer] started"
+        msg = f"[{__class__.__name__}.db_writer] started"
         log.info(msg)
         await Telegram.send_message(msg)
         try:
@@ -94,7 +94,7 @@ class VolumeDeltaWriter:
                 self.rows.append(doc)
 
             await self.flush_batch()
-            msg = "[VolumeTicker.db_writer] stopped and flushed all docs"
+            msg = f"[{__class__.__name__}.db_writer] stopped and flushed all docs"
             log.info(msg)
             await Telegram.send_message(msg)
 
@@ -149,7 +149,8 @@ class VolumeDeltaWriter:
                 )
 
             except asyncio.QueueFull:
-                log.error("[VolumeTicker.process_tick] queue full, dropping tick")
+                msg = f"[{__class__.__name__}.process_tick] queue full, dropping tick"
+                log.info(msg)
 
             state.minute_buy_vol = 0
             state.minute_sell_vol = 0
@@ -175,8 +176,9 @@ class VolumeDeltaWriter:
     # ==========================================================
 
     async def dispose(self):
-
-        log.info("[VolumeTicker.dispose] started")
+        msg = f"[{__class__.__name__}.dispose] started"
+        log.info(msg)
+        await Telegram.send_message(msg)
 
         for symbol, state in self.symbols_state.items():
             ts_minute = state.ltt.replace(second=0, microsecond=0)
@@ -194,7 +196,9 @@ class VolumeDeltaWriter:
                 )
 
             except asyncio.QueueFull:
-                log.error("[VolumeTicker.dispose] queue full")
+                msg = f"[{__class__.__name__}.dispose] queue full"
+                log.info(msg)
+                await Telegram.send_message(msg)
 
         self.writer_task.cancel()
 
@@ -203,6 +207,6 @@ class VolumeDeltaWriter:
         except asyncio.CancelledError:
             pass
 
-        msg = "[VolumeTicker.dispose] stopped"
+        msg = f"[{__class__.__name__}.dispose] stopped"
         log.info(msg)
         await Telegram.send_message(msg)

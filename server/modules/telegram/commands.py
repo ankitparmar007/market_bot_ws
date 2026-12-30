@@ -5,18 +5,18 @@ class TGCommands(Enum):
     # Get available commands
     START = "/start"
     # Start Websocket
-    START_VOLUME_DELTA_TICKER = "/start_volume_delta_ticker"
+    START_VOLUME_DELTA_TICKER = "/vdt_start"
     # Stop Websocket
-    STOP_VOLUME_DELTA_TICKER = "/stop_volume_delta_ticker"
+    STOP_VOLUME_DELTA_TICKER = "/vdt_stop"
     # Status of Websocket
-    VOLUME_DELTA_TICKER_STATUS = "/volume_delta_ticker_status"
+    VOLUME_DELTA_TICKER_STATUS = "/vdt_status"
 
     # Start Index Option Ticker
-    START_INDEX_OPTION_TICKER = "/start_index_option_ticker"
+    START_INDEX_OPTION_TICKER = "/iop_start"
     # Stop Index Option Ticker
-    STOP_INDEX_OPTION_TICKER = "/stop_index_option_ticker"
+    STOP_INDEX_OPTION_TICKER = "/iop_stop"
     # Status of index option ticker
-    INDEX_OPTION_TICKER_STATUS = "/index_option_ticker_status"
+    INDEX_OPTION_TICKER_STATUS = "/iop_status"
 
     # Start update_r_factor_loop
     START_UPDATE_R_FACTOR = "/start_update_r_factor"

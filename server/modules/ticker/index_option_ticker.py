@@ -46,6 +46,27 @@ class IndexOptionTicker:
 
         return None
 
+    @staticmethod
+    def extract_i1_ohlc_index(
+        index_ff: pb.IndexFullFeed, symbol: str
+    ) -> OhlcModel | None:
+
+        ohlc_list = index_ff.marketOHLC.ohlc
+
+        for candle in ohlc_list:
+            if candle.interval == "I1":
+                return OhlcModel(
+                    symbol=symbol,
+                    timestamp=IndianDateTime.from_timestamp(candle.ts),
+                    open=candle.open,
+                    high=candle.high,
+                    low=candle.low,
+                    close=candle.close,
+                    volume=candle.vol,
+                )
+
+        return None
+
     # -----------------------------------------
     # WebSocket Listener
     # -----------------------------------------
@@ -75,6 +96,9 @@ class IndexOptionTicker:
             # "NSE_FO|43986": "NIFTY 24900 PE 05 JAN 27",
             # "MCX_FO|578779": "GOLDM FUT 05 JAN 27",
             # "MCX_FO|564620": "SILVERM FUT 26 FEB 27",
+            "NSE_INDEX|Nifty 50": "Nifty50",
+            "NSE_INDEX|Nifty Bank": "BankNifty",
+            "NSE_INDEX|SENSEX": "Sensex"
         }
 
         # instrument_to_symbol.clear()
@@ -95,7 +119,7 @@ class IndexOptionTicker:
             if not underlying_spot_price:
                 continue
 
-            delta = underlying_spot_price * 5 / 100
+            delta = underlying_spot_price * 6 / 100
             lower_bound, upper_bound = (
                 underlying_spot_price - delta,
                 underlying_spot_price + delta,
@@ -112,7 +136,7 @@ class IndexOptionTicker:
 
             await Telegram.send_message(msg)
 
-            print(msg)
+            log.info(msg)
 
             for strike in filtered_strikes:
                 instrument_to_symbol[strike.call_options.instrument_key] = (
@@ -151,6 +175,8 @@ class IndexOptionTicker:
             await ws.send(json.dumps(payload).encode())
 
             msg = f"Upstox WS connected. {len(instrumentKeys)} instruments subscribed. date: {today}, time: {IndianDateTime.now().time()}"
+
+            log.info(msg)
 
             await Telegram.send_message(msg)
 
@@ -216,11 +242,11 @@ class IndexOptionTicker:
                         if candle:
                             cls.ohlc_writer.process_ohlc(candle=candle)
 
-                    # elif feed_type == "indexFF":
-                    #     indexFF = full_feed.indexFF
-                    #     candle = cls.extract_i1_ohlc_index(indexFF, symbol=symbol)
-                    #     if candle:
-                    #         cls.ohlc_ticker.process_ohlc(candle=candle)
+                    elif feed_type == "indexFF":
+                        indexFF = full_feed.indexFF
+                        candle = cls.extract_i1_ohlc_index(indexFF, symbol=symbol)
+                        if candle:
+                            cls.ohlc_writer.process_ohlc(candle=candle)
 
     @classmethod
     async def _run_supervisor(cls):
@@ -245,7 +271,7 @@ class IndexOptionTicker:
                 await asyncio.sleep(backoff)
 
         await Telegram.send_message(
-            f"[{__class__.__name__}] Max WS retries reached. Stopping ticker... Please start manually after fixing the issue."
+            f"[{__class__.__name__}] Max WS retries reached. Stopping... Please start manually after fixing the issue."
         )
 
         await cls.stop()
@@ -265,7 +291,7 @@ class IndexOptionTicker:
         cls.ohlc_writer = OhlcWriter()
         cls.ws_task = asyncio.create_task(cls._run_supervisor())
 
-        msg = __class__.__name__ + " Ticker started"
+        msg = __class__.__name__ + " started"
         await Telegram.send_message(msg)
 
     # -----------------------------------------
@@ -285,9 +311,11 @@ class IndexOptionTicker:
                     pass
             await cls.ohlc_writer.dispose()
             cls.ws_task = None
-            print("Ticker stopped cleanly.")
+            msg = __class__.__name__ + " stopped cleanly."
+            await Telegram.send_message(msg)
         else:
-            print("Ticker is already stopped.")
+            msg = __class__.__name__ + " is already stopped."
+            await Telegram.send_message(msg)
 
     # -----------------------------------------
     # Status
@@ -295,9 +323,9 @@ class IndexOptionTicker:
     @classmethod
     async def status(cls):
         if cls.ws_task and not cls.ws_task.done():
-            msg = __class__.__name__ + " Ticker running."
+            msg = __class__.__name__ + " running."
             await Telegram.send_message(msg)
 
         else:
-            msg = __class__.__name__ + " Ticker not running."
+            msg = __class__.__name__ + " not running."
             await Telegram.send_message(msg)
