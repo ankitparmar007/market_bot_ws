@@ -9,66 +9,20 @@ import websockets
 import server.modules.ticker.marketfeed_pb2 as pb
 from server.db.collections import Collections
 from server.modules.telegram.telegram import Telegram
-
-# from server.modules.ticker.ohlc_ticker import OhlcModel, OhlcTicker
-from server.modules.ticker.volume_ticker_clickhouse import VolumeTicker
+from server.modules.ticker.volume_delta_writer import VolumeDeltaWriter
 from server.modules.token.enums import Developer
 from server.modules.token.repository import TokenRepository
 from server.utils.is_dt import IndianDateTime
 from server.utils.logger import log
 
 
-class Ticker:
-    volume_ticker: VolumeTicker
+class VolumeDeltaTicker:
+    volume_delta_writer: VolumeDeltaWriter
     # ohlc_ticker: OhlcTicker
     ws_task: Task | None = None
 
     retry_count = 3
     URL = "wss://api.upstox.com/v3/feed/market-data-feed"
-
-    # @staticmethod
-    # def extract_i1_ohlc_market(
-    #     market_ff: pb.MarketFullFeed, symbol: str
-    # ) -> OhlcModel | None:
-
-    #     ohlc_list = market_ff.marketOHLC.ohlc
-
-    #     for candle in ohlc_list:
-    #         if candle.interval == "I1":
-    #             return OhlcModel(
-    #                 symbol=symbol,
-    #                 timestamp=ISDateTime.from_timestamp(candle.ts),
-    #                 open=candle.open,
-    #                 high=candle.high,
-    #                 low=candle.low,
-    #                 close=candle.close,
-    #                 volume=candle.vol,
-    #                 # oi=oi,
-    #             )
-
-    #     return None
-
-    # @staticmethod
-    # def extract_i1_ohlc_index(
-    #     index_ff: pb.IndexFullFeed, symbol: str
-    # ) -> OhlcModel | None:
-
-    #     ohlc_list = index_ff.marketOHLC.ohlc
-
-    #     for candle in ohlc_list:
-    #         if candle.interval == "I1":
-    #             return OhlcModel(
-    #                 symbol=symbol,
-    #                 timestamp=ISDateTime.from_timestamp(candle.ts),
-    #                 open=candle.open,
-    #                 high=candle.high,
-    #                 low=candle.low,
-    #                 close=candle.close,
-    #                 volume=candle.vol,
-    #                 # oi=oi,
-    #             )
-
-    #     return None
 
     # -----------------------------------------
     # WebSocket Listener
@@ -82,22 +36,10 @@ class Ticker:
         stocks = await Collections.stocks.find(
             {}, {"_id": 0, "instrument_key": 1, "symbol": 1}
         )
-        # indices = await Collections.indices.find(
-        #     {}, {"_id": 0, "instrument_key": 1, "symbol": 1}
-        # )
 
         instrument_to_symbol: dict[str, str] = {
             doc["instrument_key"]: doc["symbol"] for doc in stocks
         }
-
-        # instrument_to_symbol.update(
-        #     {doc["instrument_key"]: doc["symbol"] for doc in indices}
-        # )
-
-        # instrument_to_symbol: Dict[str, str] = {
-        #     "NSE_INDEX|Nifty 50": "Nifty50",
-        #     "NSE_EQ|INE114A01011": "SAIL",
-        # }
 
         instrumentKeys = list(instrument_to_symbol.keys())
 
@@ -115,7 +57,6 @@ class Ticker:
             ping_interval=20,
             ping_timeout=10,
         ) as ws:
-
             payload = {
                 "guid": str(uuid.uuid4()),
                 "method": "sub",
@@ -156,7 +97,6 @@ class Ticker:
                 feeds = obj.feeds
 
                 for instrument_key, feed in feeds.items():
-
                     symbol = instrument_to_symbol.get(instrument_key)
                     if symbol is None:
                         continue
@@ -188,17 +128,12 @@ class Ticker:
                         # oi = int(marketFF.oi)
 
                         # volume ticker
-                        cls.volume_ticker.process_tick(
+                        cls.volume_delta_writer.process_tick(
                             symbol=symbol,
                             ltp=ltp,
                             ltt=timestamp,
                             vtt=vtt,
                         )
-                        
-                        # ohlc ticker
-                        # candle = cls.extract_i1_ohlc_market(marketFF, symbol=symbol)
-                        # if candle:
-                        #     cls.ohlc_ticker.process_ohlc(candle=candle)
 
                     # elif feed_type == "indexFF":
                     #     indexFF = full_feed.indexFF
@@ -220,15 +155,17 @@ class Ticker:
                 retry += 1
                 backoff = base_backoff * (2**retry)
 
-                log.error(f"WS crashed: {e}")
+                log.error(f"[{__class__.__name__}] crashed: {e}")
 
-                await Telegram.send_message(
-                    f"[Ticker WS Crash]\n{e}\nRetry {retry}/{cls.retry_count} in {backoff} seconds..."
-                )
+                msg = f"[{__class__.__name__}]\n{e}\nRetry {retry}/{cls.retry_count} in {backoff} seconds..."
+
+                await Telegram.send_message(msg)
 
                 await asyncio.sleep(backoff)
 
-        await Telegram.send_message("Max WS retries reached. Stopping ticker... Please start manually after fixing the issue.")
+        await Telegram.send_message(
+            f"[{__class__.__name__}] Max WS retries reached. Stopping ticker... Please start manually after fixing the issue."
+        )
 
         await cls.stop()
 
@@ -239,14 +176,16 @@ class Ticker:
     async def start(cls):
 
         if cls.ws_task and not cls.ws_task.done():
-            await Telegram.send_message("Ticker already running.")
+            msg = __class__.__name__ + " is already running."
+            log.info(msg)
+            await Telegram.send_message(msg)
             return
 
-        cls.volume_ticker = VolumeTicker()
-        # cls.ohlc_ticker = OhlcTicker()
+        cls.volume_delta_writer = VolumeDeltaWriter()
         cls.ws_task = asyncio.create_task(cls._run_supervisor())
 
-        await Telegram.send_message("Ticker started")
+        msg = __class__.__name__ + " Ticker started"
+        await Telegram.send_message(msg)
 
     # -----------------------------------------
     # Stop
@@ -255,17 +194,21 @@ class Ticker:
     async def stop(cls):
 
         if cls.ws_task:
-            cls.ws_task.cancel()
-            try:
-                await cls.ws_task
-            except asyncio.CancelledError:
-                pass
-            await cls.volume_ticker.dispose()
-            # await cls.ohlc_ticker.dispose()
+            # the supervisor calls stop() itself after max retries,
+            # and a task cannot await itself
+            if cls.ws_task is not asyncio.current_task():
+                cls.ws_task.cancel()
+                try:
+                    await cls.ws_task
+                except asyncio.CancelledError:
+                    pass
+            await cls.volume_delta_writer.dispose()
             cls.ws_task = None
-            await Telegram.send_message("Ticker stopped cleanly.")
+            msg = __class__.__name__ + " Ticker stopped cleanly."
+            await Telegram.send_message(msg)
         else:
-            await Telegram.send_message("Ticker is already stopped.")
+            msg = __class__.__name__ + " Ticker is already stopped."
+            await Telegram.send_message(msg)
 
     # -----------------------------------------
     # Status
@@ -273,6 +216,9 @@ class Ticker:
     @classmethod
     async def status(cls):
         if cls.ws_task and not cls.ws_task.done():
-            await Telegram.send_message("Ticker running.")
+            msg = __class__.__name__ + " Ticker running."
+            await Telegram.send_message(msg)
+
         else:
-            await Telegram.send_message("Ticker not running.")
+            msg = __class__.__name__ + " Ticker not running."
+            await Telegram.send_message(msg)

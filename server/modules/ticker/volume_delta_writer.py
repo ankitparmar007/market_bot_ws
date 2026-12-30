@@ -8,8 +8,7 @@ from server.modules.ticker.models import Direction, VolumeDeltaModel, VolumeDeta
 from server.utils.logger import log
 
 
-class VolumeTicker:
-
+class VolumeDeltaWriter:
     def __init__(self):
 
         self.symbols_state: dict[str, VolumeDetailModel] = {}
@@ -36,7 +35,6 @@ class VolumeTicker:
             return
 
         try:
-
             rows = [
                 (
                     doc.symbol,
@@ -61,10 +59,10 @@ class VolumeTicker:
                 ],
             )
 
+            self.rows.clear()
+
         except Exception as e:
             log.error(f"[VolumeTicker.flush_batch] Batch insert failed: {e}")
-
-        self.rows = []
 
     # ==========================================================
     # DB WRITER
@@ -91,7 +89,6 @@ class VolumeTicker:
                     await self.flush_batch()
 
         except asyncio.CancelledError:
-
             while not self.write_queue.empty():
                 doc = await self.write_queue.get()
                 self.rows.append(doc)
@@ -137,11 +134,9 @@ class VolumeTicker:
         vol_delta = max(vol_delta, 0)
 
         if ltt.minute != state.ltt.minute:
-
             ts_minute = state.ltt.replace(second=0, microsecond=0)
 
             try:
-
                 self.write_queue.put_nowait(
                     VolumeDeltaModel(
                         timestamp=ts_minute,
@@ -184,11 +179,9 @@ class VolumeTicker:
         log.info("[VolumeTicker.dispose] started")
 
         for symbol, state in self.symbols_state.items():
-
             ts_minute = state.ltt.replace(second=0, microsecond=0)
 
             try:
-
                 self.write_queue.put_nowait(
                     VolumeDeltaModel(
                         timestamp=ts_minute,
@@ -209,7 +202,7 @@ class VolumeTicker:
             await self.writer_task
         except asyncio.CancelledError:
             pass
-        
+
         msg = "[VolumeTicker.dispose] stopped"
         log.info(msg)
         await Telegram.send_message(msg)

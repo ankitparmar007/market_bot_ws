@@ -8,7 +8,8 @@ from server.modules.options.update_option_chain import OptionServices
 from server.modules.r_factor.r_factor_updater import RFactor
 from server.modules.telegram.commands import TGCommands
 from server.modules.telegram.telegram import Telegram
-from server.modules.ticker.ticker import Ticker
+from server.modules.ticker.index_option_ticker import IndexOptionTicker
+from server.modules.ticker.volume_delta_ticker import VolumeDeltaTicker
 from server.modules.token.repository import TokenRepository
 from server.utils.logger import log
 from server.utils.scheduler import Scheduler
@@ -25,14 +26,23 @@ update_oi_task: Task | None = None
 async def telegram_message_task_func(text: str):
     global update_r_factor_task, update_oi_task
     log.info("TG message received: " + text)
-    if text.lower() == TGCommands.START_TICKER.value:
-        await Ticker.start()
+    if text.lower() == TGCommands.START_VOLUME_DELTA_TICKER.value:
+        await VolumeDeltaTicker.start()
 
-    elif text.lower() == TGCommands.STOP_TICKER.value:
-        await Ticker.stop()
+    elif text.lower() == TGCommands.STOP_VOLUME_DELTA_TICKER.value:
+        await VolumeDeltaTicker.stop()
 
-    elif text.lower() == TGCommands.TICKER_STATUS.value:
-        await Ticker.status()
+    elif text.lower() == TGCommands.VOLUME_DELTA_TICKER_STATUS.value:
+        await VolumeDeltaTicker.status()
+
+    elif text.lower() == TGCommands.START_INDEX_OPTION_TICKER.value:
+        await IndexOptionTicker.start()
+
+    elif text.lower() == TGCommands.STOP_INDEX_OPTION_TICKER.value:
+        await IndexOptionTicker.stop()
+
+    elif text.lower() == TGCommands.INDEX_OPTION_TICKER_STATUS.value:
+        await IndexOptionTicker.status()
 
     elif text.lower() == TGCommands.START_UPDATE_R_FACTOR.value:
         if update_r_factor_task and not update_r_factor_task.done():
@@ -84,7 +94,6 @@ async def telegram_message_task_func(text: str):
         await TokenRepository.refresh_cached_token()
         await Telegram.send_message("Tokens refreshed in cache.")
 
-
     elif text.lower() == TGCommands.START.value:
         lines = [f"📌 *Available Commands: {Config.VERSION}*"]
         for cmd in TGCommands:
@@ -104,7 +113,7 @@ async def main():
         listen_messages = asyncio.create_task(
             Telegram.listen_messages(), name="listen_messages"
         )
-  
+
         await asyncio.Event().wait()
 
     except asyncio.CancelledError:

@@ -12,7 +12,7 @@ class OhlcModel:
     low: float
     close: float
     volume: int = 0
-    # oi: int = 0
+    oi: int = 0
 
 
 class Direction(Enum):
