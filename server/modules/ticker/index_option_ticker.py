@@ -96,9 +96,9 @@ class IndexOptionTicker:
             # "NSE_FO|43986": "NIFTY 24900 PE 05 JAN 27",
             # "MCX_FO|578779": "GOLDM FUT 05 JAN 27",
             # "MCX_FO|564620": "SILVERM FUT 26 FEB 27",
-            "NSE_INDEX|Nifty 50": "Nifty50",
-            "NSE_INDEX|Nifty Bank": "BankNifty",
-            "NSE_INDEX|SENSEX": "Sensex"
+            "NSE_INDEX|Nifty 50": "NIFTY",
+            "NSE_INDEX|Nifty Bank": "BANKNIFTY",
+            "NSE_INDEX|SENSEX": "SENSEX"
         }
 
         # instrument_to_symbol.clear()
